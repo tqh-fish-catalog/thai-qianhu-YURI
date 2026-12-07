@@ -474,7 +474,7 @@ $("#rcancel").onclick=()=>$("#rd").close();
 const SUPABASE_URL="https://csgxbsgkonsyxeuvepke.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_vZwldQh6Bj2SRcQWGseUuQ_SYO_LxGe";
 const FALLBACK_CATALOG_KEY="local-test";
-/* catalog_key: ?client=xxx  >  ส่วนท้าย URL (เช่น /thai-qianhu-WCB/ -> thai-qianhu-YURI)  >  local-test */
+/* catalog_key: ?client=xxx  >  ส่วนท้าย URL (เช่น /thai-qianhu-WCB/ -> thai-qianhu-wcb)  >  local-test */
 function catalogKey(){
   const q=new URLSearchParams(location.search).get("client");
   if(q&&q.trim())return q.trim().toLowerCase();
