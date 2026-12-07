@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Qian Hu · Reservations (Admin)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f3f6f8;--surface:#fff;--ink:#14202b;--muted:#5d6b78;--line:#dbe2e8;--navy:#1b2f4b;--accent:#1d4ed8}
+@media (prefers-color-scheme:dark){:root{--bg:#0e151b;--surface:#16212a;--ink:#e8eef3;--muted:#93a2af;--line:#26343f;--navy:#3b5b86;--accent:#6d8ff0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;flex:1;min-width:150px}header span{font-size:12px;opacity:.8}
+button{font:600 13px Inter,sans-serif;padding:7px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.wrap{max-width:900px;margin:auto;padding:14px 14px 60px}
+.login{max-width:360px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;display:grid;gap:10px}
+.login h2{margin:0}input,select{width:100%;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:15px Inter,sans-serif}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.bar input{grid-column:1/-1}
+.sum{color:var(--muted);font-size:13px;margin:6px 0 12px}
+.grp{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.gh{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.gh b{flex:1;min-width:140px}.gh small{color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.th{width:68px;height:52px;border-radius:6px;object-fit:cover;background:#000;flex:none}
+.info{flex:1;min-width:0}.info b{font-size:16px}.info div{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.st{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:6px;color:#fff;background:#b45309}
+.st.sold{background:#15803d}.st.cancelled{background:#6b7280}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts .go{background:#15803d;border-color:#15803d;color:#fff}.acts .no{color:#b91c1c;border-color:#b91c1c}
+.err{color:#b91c1c;font-size:13px;min-height:18px}.empty{text-align:center;color:var(--muted);padding:40px}
+dialog{border:0;border-radius:14px;padding:0;background:var(--surface);color:var(--ink);width:min(460px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dl{padding:18px;display:grid;gap:12px}.dl h3{margin:0;font-size:18px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
+.opt input{width:auto;margin-top:3px}.opt small{display:block;color:var(--muted);font-size:12px}
+.drow{display:flex;gap:8px}.drow button{flex:1}
+.drow .pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+#cd{width:min(680px,96vw)}
+.clist{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.cr{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.cr:last-child{border:0}
+.cr .fn{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.cr input{width:150px;flex:none}.cr.miss input{border-color:#b45309}
+.cr .tg{font-size:11px;font-weight:600;color:#b45309;white-space:nowrap}
+.cadd{display:flex;gap:8px;flex-wrap:wrap}.cadd input{flex:1;min-width:140px}
+.cmsg{font-size:13px;min-height:18px;color:#b91c1c}.cmsg.ok{color:#15803d}
+.note{background:var(--bg);border:1.5px solid #b45309;border-radius:10px;padding:10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.note[hidden]{display:none}
+@media(max-width:560px){.cr{flex-wrap:wrap}.cr input{width:100%}}
+@media(max-width:560px){.row{flex-wrap:wrap}.acts{width:100%;justify-content:flex-start}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<div id="loginView" class="login" hidden>
+  <h2>Admin login</h2>
+  <input id="em" type="email" placeholder="Email" autocomplete="username">
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <div class="err" id="lerr"></div>
+  <button id="lgo" style="background:var(--navy);color:#fff;border-color:var(--navy)">Log in</button>
+</div>
+<div id="appView" hidden>
+  <header><h1>Reservations</h1><span id="who"></span><button id="oc">Org Codes</button><button id="xl">Export Excel</button><button id="refresh">Refresh</button><button id="logout">Log out</button></header>
+  <div class="wrap">
+    <div class="bar">
+      <input id="q" type="search" placeholder="Search name or fish code">
+      <select id="fc"></select>
+      <select id="fs"><option value="active">Reserved + Sold</option><option value="reserved">Reserved only</option><option value="sold">Sold only</option><option value="cancelled">Cancelled</option><option value="all">All</option></select>
+    </div>
+    <div class="sum" id="sum"></div>
+    <div id="list"></div>
+  </div>
+</div>
+<dialog id="xd"><div class="dl">
+  <h3>Export Excel</h3>
+  <div><label for="xlink" style="font-size:13px;color:var(--muted)">Link / ลิงก์</label>
+    <select id="xlink"></select></div>
+  <label class="opt"><input type="radio" name="xmode" value="filtered" checked><span>Follow the current screen filters<small id="xfdesc"></small></span></label>
+  <label class="opt"><input type="radio" name="xmode" value="all"><span>All records of this link<small>Every status, ignores the search box</small></span></label>
+  <div class="note" id="xmiss" hidden><span id="xmisst"></span><button id="xfill">Fill in codes</button></div>
+  <div class="err" id="xerr"></div>
+  <div class="drow"><button id="xgo" class="pri">Download .xlsx</button><button id="xcancel">Cancel</button></div>
+</div></dialog>
+<dialog id="cd"><div class="dl">
+  <h3>Org Codes (โค้ดองค์กรประจำโฟลเดอร์)</h3>
+  <div style="font-size:13px;color:var(--muted)">Type the code next to each folder, then press Save. Used only in the Excel report, never shown to customers. Clear a code and save to remove it.</div>
+  <div class="cadd"><input id="cq" type="search" placeholder="Search folder or code"><label class="opt" style="padding:8px 10px"><input type="checkbox" id="cmiss"><span>Only folders without a code</span></label></div>
+  <div class="clist" id="clist"></div>
+  <div class="cadd"><input id="cnname" placeholder="Add a folder name not listed above"><input id="cncode" placeholder="Code" style="max-width:150px"><button id="cadd">Add</button></div>
+  <div class="cmsg" id="cmsg"></div>
+  <div class="drow"><button id="csave" class="pri">Save changes</button><button id="cclose">Close</button></div>
+</div></dialog>
+<script>
+const SUPABASE_URL="https://csgxbsgkonsyxeuvepke.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_vZwldQh6Bj2SRcQWGseUuQ_SYO_LxGe";
+const $=s=>document.querySelector(s);
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+const VID=/\.(mp4|webm|m4v|mov)$/i;
+let ROWS=[],CH=null;
+function show(v){$("#loginView").hidden=v!=="login";$("#appView").hidden=v!=="app"}
+async function enter(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){show("login");return false}
+  const {data,error}=await sb.rpc("is_admin");
+  if(error||data!==true){await sb.auth.signOut();show("login");$("#lerr").textContent="This account is not an admin.";return false}
+  $("#who").textContent=session.user.email;show("app");await load();subscribe();return true}
+$("#lgo").onclick=async()=>{
+  $("#lerr").textContent="";
+  const {error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
+  if(error){$("#lerr").textContent=error.message;return}
+  $("#pw").value="";await enter()};
+$("#pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("#lgo").click()});
+$("#logout").onclick=async()=>{if(CH){sb.removeChannel(CH);CH=null}await sb.auth.signOut();show("login")};
+$("#refresh").onclick=()=>load();
+async function fetchAll(){
+  const out=[],step=1000;
+  for(let from=0;;from+=step){
+    const {data,error}=await sb.from("fish_reservations").select("*").order("created_at",{ascending:false}).order("id",{ascending:false}).range(from,from+step-1);
+    if(error)throw error;
+    out.push(...(data||[]));if(!data||data.length<step)break}
+  return out}
+async function load(){
+  try{ROWS=await fetchAll()}catch(error){$("#sum").textContent="Error: "+error.message;return}
+  const cur=$("#fc").value;const cats=[...new Set(ROWS.map(r=>r.catalog_key))].sort();
+  $("#fc").innerHTML="";const o=document.createElement("option");o.value="";o.textContent="All links";$("#fc").appendChild(o);
+  cats.forEach(c=>{const x=document.createElement("option");x.value=c;x.textContent=c;$("#fc").appendChild(x)});
+  $("#fc").value=cats.includes(cur)?cur:"";render()}
+function subscribe(){
+  if(CH)return;
+  CH=sb.channel("admin_res").on("postgres_changes",{event:"*",schema:"public",table:"fish_reservations"},()=>load()).subscribe()}
+function thumb(r){
+  if(!r.base_url||!r.folder||!r.file)return null;
+  const u=r.base_url+encodeURI(r.folder+"/"+r.file);
+  if(VID.test(r.file)){const v=document.createElement("video");v.className="th";v.muted=true;v.preload="metadata";v.src=u+"#t=0.1";return v}
+  const i=new Image();i.className="th";i.loading="lazy";i.alt="";i.src=u;i.onerror=()=>i.remove();return i}
+async function act(r,action,msg){
+  if(msg&&!confirm(msg))return;
+  const {error}=await sb.rpc("admin_reservation_action",{p_id:r.id,p_action:action});
+  if(error)alert("Error: "+error.message);else load()}
+function btn(label,cls,fn){const b=document.createElement("button");b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b}
+function match(r,q,fs){
+  return (fs==="all"||(fs==="active"?r.status!=="cancelled":r.status===fs))
+    &&(!q||(r.reserved_by+" "+r.fish_code+" "+r.folder).toLowerCase().includes(q))}
+function render(){
+  const q=$("#q").value.trim().toLowerCase(),fc=$("#fc").value,fs=$("#fs").value;
+  const rows=ROWS.filter(r=>(!fc||r.catalog_key===fc)&&match(r,q,fs));
+  const groups=new Map();rows.forEach(r=>{const k=r.catalog_key+"\u0000"+r.reserved_by;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)});
+  $("#sum").textContent=`${rows.length} fish · ${groups.size} customers`;
+  const list=$("#list");list.innerHTML="";
+  if(!rows.length){list.innerHTML='<div class="empty">No reservations</div>';return}
+  groups.forEach((rs,k)=>{
+    const [cat,name]=k.split("\u0000"),g=document.createElement("div");g.className="grp";
+    const h=document.createElement("div");h.className="gh";const t=document.createElement("b");t.textContent=name;
+    const sm=document.createElement("small");sm.textContent=`${cat} · ${rs.length} fish`;
+    const cp=btn("Copy","",async()=>{const text=`${name} (${cat})\n`+rs.filter(r=>r.status!=="cancelled").map(r=>`${r.folder}: ${r.fish_code}`).join("\n");try{await navigator.clipboard.writeText(text);cp.textContent="Copied ✓"}catch(e){prompt("Copy:",text)}});
+    h.append(t,sm,cp);g.appendChild(h);
+    rs.forEach(r=>{
+      const row=document.createElement("div");row.className="row";const th=thumb(r);if(th)row.appendChild(th);
+      const info=document.createElement("div");info.className="info";
+      const b=document.createElement("b");b.textContent=r.fish_code||r.code_key;const st=document.createElement("span");st.className="st "+r.status;st.textContent=r.status;b.appendChild(st);
+      const d1=document.createElement("div");d1.textContent=r.folder||"";const d2=document.createElement("div");d2.textContent=new Date(r.created_at).toLocaleString();
+      info.append(b,d1,d2);row.appendChild(info);
+      const a=document.createElement("div");a.className="acts";
+      if(r.status==="reserved")a.append(btn("Mark SOLD","go",()=>act(r,"sold")),btn("Cancel","no",()=>act(r,"cancel",`Cancel reservation of ${r.fish_code} (${name})?\nThe fish will become available again.`)));
+      else if(r.status==="sold")a.append(btn("Cancel","no",()=>act(r,"cancel",`Cancel SOLD ${r.fish_code} (${name})?\nThe fish will become available again.`)));
+      else a.append(btn("Restore",null,()=>act(r,"restore")));
+      row.appendChild(a);g.appendChild(row)});
+    list.appendChild(g)})}
+
+/* ===== Export Excel ===== */
+const XCOLS=["Catalog Link","Customer Name","Fish Category","Org Code","Fish Code","Status","Reserved At","Admin Note"];
+const norm=t=>String(t||"").toLowerCase().replace(/[\s_-]+/g,"");
+let CODEMAP=new Map();
+async function fetchCodes(){
+  const m=new Map();
+  for(let from=0;;from+=1000){
+    const {data,error}=await sb.from("folder_codes").select("folder_key,org_code").range(from,from+999);
+    if(error)throw error;
+    (data||[]).forEach(r=>m.set(r.folder_key,r.org_code));
+    if(!data||data.length<1000)break}
+  return m}
+const nat=(a,b)=>String(a||"").localeCompare(String(b||""),undefined,{numeric:true,sensitivity:"base"});
+const p2=n=>String(n).padStart(2,"0");
+const fmtDT=d=>{const x=new Date(d);return isNaN(x)?"":`${x.getFullYear()}-${p2(x.getMonth()+1)}-${p2(x.getDate())} ${p2(x.getHours())}:${p2(x.getMinutes())}:${p2(x.getSeconds())}`};
+const today=()=>{const x=new Date();return `${x.getFullYear()}-${p2(x.getMonth()+1)}-${p2(x.getDate())}`};
+function sheetName(n,used){
+  let b=String(n||"Sheet").replace(/[\\\/?*\[\]:]/g,"_").slice(0,31)||"Sheet",name=b,i=2;
+  while(used.has(name.toLowerCase())){const suf="_"+i++;name=b.slice(0,31-suf.length)+suf}
+  used.add(name.toLowerCase());return name}
+function toRow(r){return {"Catalog Link":r.catalog_key||"","Customer Name":r.reserved_by||"","Fish Category":r.folder||"","Org Code":CODEMAP.get(norm(r.folder))||"","Fish Code":r.fish_code||r.code_key||"","Status":r.status||"","Reserved At":fmtDT(r.created_at),"Admin Note":r.admin_note||""}}
+function mkSheet(list){
+  const ws=XLSX.utils.json_to_sheet(list.map(toRow),{header:XCOLS});
+  ws["!cols"]=[{wch:28},{wch:24},{wch:44},{wch:14},{wch:14},{wch:12},{wch:20},{wch:32}];
+  if(ws["!ref"])ws["!autofilter"]={ref:ws["!ref"]};
+  return ws}
+async function openExport(){
+  $("#xerr").textContent="";
+  const sel=$("#xlink");sel.innerHTML="";
+  const all=document.createElement("option");all.value="";all.textContent="All Links (ทุกลิงก์รวมกัน)";sel.appendChild(all);
+  [...$("#fc").options].forEach(o=>{if(o.value){const x=document.createElement("option");x.value=o.value;x.textContent=o.value;sel.appendChild(x)}});
+  sel.value=$("#fc").value;   // ค่าเริ่มต้น = ลิงก์ที่กำลังดูอยู่
+  const q=$("#q").value.trim(),st=$("#fs").selectedOptions[0].textContent;
+  $("#xfdesc").textContent=`Status: ${st} · Search: ${q?'"'+q+'"':"—"}`;
+  document.querySelector('input[name="xmode"][value="filtered"]').checked=true;
+  $("#xgo").disabled=false;$("#xgo").textContent="Download .xlsx";
+  $("#xd").showModal();updateMissing();
+  try{CODEMAP=await fetchCodes();updateMissing()}catch(e){}}
+async function doExport(){
+  if(typeof XLSX==="undefined"){$("#xerr").textContent="Excel library could not be loaded. Check your internet and reload.";return}
+  const key=$("#xlink").value,mode=document.querySelector('input[name="xmode"]:checked').value;
+  const q=$("#q").value.trim().toLowerCase(),fs=$("#fs").value;
+  const go=$("#xgo");go.disabled=true;go.textContent="Preparing…";$("#xerr").textContent="";
+  try{
+    try{CODEMAP=await fetchCodes()}
+    catch(e){$("#xerr").textContent=/folder_codes/.test(e.message||"")?"The org code table is not set up yet. Run folder-codes.sql in Supabase first.":"Could not read org codes: "+(e.message||e);go.disabled=false;go.textContent="Download .xlsx";return}
+    let rows=await fetchAll();                       // ดึงสดทั้งหมด (ไม่ติดลิมิต 1000 แถว)
+    rows=rows.filter(r=>(!key||r.catalog_key===key)&&(mode==="all"||match(r,q,fs)));
+    if(!rows.length){$("#xerr").textContent="No rows to export with this selection.";go.disabled=false;go.textContent="Download .xlsx";return}
+    rows.sort((a,b)=>nat(a.catalog_key,b.catalog_key)||nat(a.reserved_by,b.reserved_by)||nat(a.folder,b.folder)||nat(a.fish_code||a.code_key,b.fish_code||b.code_key));
+    const wb=XLSX.utils.book_new(),used=new Set();
+    if(!key){
+      XLSX.utils.book_append_sheet(wb,mkSheet(rows),sheetName("All_Summary",used));
+      [...new Set(rows.map(r=>r.catalog_key))].forEach(k=>XLSX.utils.book_append_sheet(wb,mkSheet(rows.filter(r=>r.catalog_key===k)),sheetName(k,used)))
+    }else XLSX.utils.book_append_sheet(wb,mkSheet(rows),sheetName(key,used));
+    const miss=new Map();
+    rows.forEach(r=>{if(!CODEMAP.has(norm(r.folder))){const f=r.folder||"(no folder)",o=miss.get(f)||{n:0,links:new Set()};o.n++;o.links.add(r.catalog_key);miss.set(f,o)}});
+    if(miss.size){
+      const ml=[...miss].sort((a,b)=>nat(a[0],b[0])).map(([f,o])=>({"Fish Category":f,"Catalog Links":[...o.links].join(", "),"Rows":o.n}));
+      const ws=XLSX.utils.json_to_sheet(ml,{header:["Fish Category","Catalog Links","Rows"]});ws["!cols"]=[{wch:50},{wch:40},{wch:8}];
+      XLSX.utils.book_append_sheet(wb,ws,sheetName("No_Org_Code",used))}
+    XLSX.writeFile(wb,`Reservations_${key||"All"}_${today()}.xlsx`);
+    $("#xd").close()
+  }catch(e){$("#xerr").textContent="Error: "+(e.message||e);go.disabled=false;go.textContent="Download .xlsx"}}
+$("#xl").onclick=openExport;$("#xgo").onclick=doExport;$("#xcancel").onclick=()=>$("#xd").close();
+
+/* ===== Org Codes (กรอก/แก้โค้ดองค์กรในหน้านี้) ===== */
+function updateMissing(){
+  const key=$("#xlink").value,f=new Map();
+  ROWS.forEach(r=>{if((!key||r.catalog_key===key)&&r.folder&&!CODEMAP.has(norm(r.folder)))f.set(norm(r.folder),r.folder)});
+  const el=$("#xmiss");
+  if(!f.size){el.hidden=true;return}
+  el.hidden=false;$("#xmisst").textContent=`${f.size} folder(s) have no org code yet.`}
+async function fetchCodeRows(){
+  const out=[];
+  for(let from=0;;from+=1000){
+    const {data,error}=await sb.from("folder_codes").select("id,folder_name,org_code").order("folder_name").range(from,from+999);
+    if(error)throw error;
+    out.push(...(data||[]));if(!data||data.length<1000)break}
+  return out}
+let CROWS=[];
+function cmsg(t,ok){const e=$("#cmsg");e.textContent=t||"";e.className="cmsg"+(ok?" ok":"")}
+async function loadCodeList(){
+  const saved=await fetchCodeRows(),m=new Map();
+  saved.forEach(r=>m.set(norm(r.folder_name),{key:norm(r.folder_name),name:r.folder_name,code:r.org_code||"",orig:r.org_code||"",id:r.id}));
+  ROWS.forEach(r=>{if(!r.folder)return;const k=norm(r.folder);if(!m.has(k))m.set(k,{key:k,name:r.folder,code:"",orig:"",id:null})});
+  CROWS=[...m.values()].sort((a,b)=>nat(a.name,b.name));
+  CODEMAP=new Map(saved.map(r=>[norm(r.folder_name),r.org_code]));
+  drawCodes()}
+async function openCodes(){
+  cmsg("");$("#clist").textContent="Loading…";$("#cd").showModal();
+  try{await loadCodeList()}
+  catch(e){$("#clist").textContent="";cmsg(/folder_codes/.test(e.message||"")?"The org code table is not set up yet. Run folder-codes.sql in Supabase first.":"Error: "+(e.message||e))}}
+function drawCodes(){
+  const q=$("#cq").value.trim().toLowerCase(),onlyMiss=$("#cmiss").checked,list=$("#clist");list.innerHTML="";
+  const miss=CROWS.filter(r=>!r.code.trim()).length;
+  const rows=CROWS.filter(r=>(!onlyMiss||!r.code.trim())&&(!q||(r.name+" "+r.code).toLowerCase().includes(q)));
+  if(!rows.length){list.innerHTML='<div class="empty">No folders</div>'}
+  rows.forEach(r=>{
+    const d=document.createElement("div");d.className="cr"+(r.code.trim()?"":" miss");
+    const n=document.createElement("div");n.className="fn";n.textContent=r.name;
+    const i=document.createElement("input");i.value=r.code;i.placeholder="Org code";i.maxLength=60;
+    i.oninput=()=>{r.code=i.value;d.classList.toggle("miss",!r.code.trim())};
+    d.append(n,i);
+    if(!r.code.trim()){const t=document.createElement("span");t.className="tg";t.textContent="no code";d.appendChild(t)}
+    list.appendChild(d)});
+  cmsg(`${CROWS.length} folders · ${miss} without a code`)}
+$("#cadd").onclick=()=>{
+  const name=$("#cnname").value.trim(),code=$("#cncode").value.trim();
+  if(!name){cmsg("Please type a folder name.");return}
+  const k=norm(name),ex=CROWS.find(r=>r.key===k);
+  if(ex){if(code)ex.code=code}else CROWS.push({key:k,name,code,orig:"",id:null});
+  CROWS.sort((a,b)=>nat(a.name,b.name));$("#cnname").value="";$("#cncode").value="";drawCodes()};
+$("#csave").onclick=async()=>{
+  const changed=CROWS.filter(r=>r.code.trim()!==r.orig);
+  if(!changed.length){cmsg("No changes to save.");return}
+  const b=$("#csave");b.disabled=true;b.textContent="Saving…";let ok=0,fail=null;
+  for(const r of changed){
+    const code=r.code.trim();let error=null;
+    if(r.id){error=(code?await sb.from("folder_codes").update({org_code:code}).eq("id",r.id):await sb.from("folder_codes").delete().eq("id",r.id)).error}
+    else if(code){error=(await sb.from("folder_codes").insert({folder_name:r.name,org_code:code})).error}
+    else continue;
+    if(error){fail=`${r.name}: ${error.message}`;break}
+    ok++}
+  b.disabled=false;b.textContent="Save changes";
+  try{await loadCodeList()}catch(e){}
+  if(fail)cmsg("Stopped at "+fail+` (${ok} saved)`);else cmsg(`Saved ${ok} change(s) ✓`,true);
+  updateMissing()};
+$("#oc").onclick=openCodes;$("#cclose").onclick=()=>$("#cd").close();
+$("#xfill").onclick=()=>{$("#xd").close();openCodes()};
+$("#xlink").addEventListener("change",updateMissing);
+$("#cq").addEventListener("input",drawCodes);$("#cmiss").addEventListener("change",drawCodes);
+["q","fc","fs"].forEach(id=>$("#"+id).addEventListener(id==="q"?"input":"change",render));
+enter();
+</script>
+</body>
+</html>
