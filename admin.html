@@ -47,6 +47,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .cmsg{font-size:13px;min-height:18px;color:#b91c1c}.cmsg.ok{color:#15803d}
 .note{background:var(--bg);border:1.5px solid #b45309;border-radius:10px;padding:10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .note[hidden]{display:none}
+.bdg{background:#dc2626;color:#fff;border-radius:999px;font-size:11px;padding:0 6px;margin-left:4px}
+.bdg[hidden]{display:none}
+#toasts{position:fixed;top:64px;right:12px;z-index:50;display:grid;gap:8px;width:min(340px,92vw)}
+.toast{background:var(--surface);color:var(--ink);border:1.5px solid #15803d;border-left-width:6px;border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;overflow-wrap:anywhere}
+.toast .ta{display:flex;gap:6px;margin-top:6px}
+#nt{width:min(560px,96vw)}
+.nlist{max-height:55vh;overflow:auto;display:grid;gap:8px}
+.ni{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:4px}
+.ni.new{border-color:#15803d;background:rgba(21,128,61,.08)}
+.ni small{color:var(--muted)}.ni .nc{font-size:13px;overflow-wrap:anywhere}.ni button{justify-self:start}
+.nb{background:#15803d;color:#fff;font-size:10px;font-weight:600;padding:1px 7px;border-radius:999px;margin-left:8px}
 @media(max-width:560px){.cr{flex-wrap:wrap}.cr input{width:100%}}
 @media(max-width:560px){.row{flex-wrap:wrap}.acts{width:100%;justify-content:flex-start}}
 </style>
@@ -62,7 +73,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <button id="lgo" style="background:var(--navy);color:#fff;border-color:var(--navy)">Log in</button>
 </div>
 <div id="appView" hidden>
-  <header><h1>Reservations</h1><span id="who"></span><button id="oc">Org Codes</button><button id="xl">Export Excel</button><button id="refresh">Refresh</button><button id="logout">Log out</button></header>
+  <header><h1>Reservations</h1><span id="who"></span><button id="bell" aria-label="Notifications">🔔<span class="bdg" id="bn" hidden>0</span></button><button id="oc">Org Codes</button><button id="xl">Export Excel</button><button id="refresh">Refresh</button><button id="logout">Log out</button></header>
   <div class="wrap">
     <div class="bar">
       <input id="q" type="search" placeholder="Search name or fish code">
@@ -83,6 +94,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <div class="err" id="xerr"></div>
   <div class="drow"><button id="xgo" class="pri">Download .xlsx</button><button id="xcancel">Cancel</button></div>
 </div></dialog>
+<div id="toasts"></div>
+<dialog id="nt"><div class="dl">
+  <h3>Notifications · ออเดอร์ที่เข้ามา</h3>
+  <div class="drow" style="flex-wrap:wrap;align-items:center"><label class="opt" style="padding:8px 10px;flex:none"><input type="checkbox" id="nsound"><span>Sound</span></label><button id="ndesk"></button></div>
+  <div class="nlist" id="nlist"></div>
+  <div class="drow"><button id="nclose">Close</button></div>
+</div></dialog>
 <dialog id="cd"><div class="dl">
   <h3>Org Codes (โค้ดองค์กรประจำโฟลเดอร์)</h3>
   <div style="font-size:13px;color:var(--muted)">Type the code next to each folder, then press Save. Used only in the Excel report, never shown to customers. Clear a code and save to remove it.</div>
@@ -94,7 +112,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 </div></dialog>
 <script>
 const SUPABASE_URL="https://csgxbsgkonsyxeuvepke.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY="sb_publishable_vZwldQh6Bj2SRcQWGseUuQ_SYO_LxGe";
+const SUPABASE_PUBLISHABLE_KEY="PASTE_YOUR_PUBLISHABLE_KEY_HERE";
 const $=s=>document.querySelector(s);
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 const VID=/\.(mp4|webm|m4v|mov)$/i;
@@ -112,7 +130,7 @@ $("#lgo").onclick=async()=>{
   if(error){$("#lerr").textContent=error.message;return}
   $("#pw").value="";await enter()};
 $("#pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("#lgo").click()});
-$("#logout").onclick=async()=>{if(CH){sb.removeChannel(CH);CH=null}await sb.auth.signOut();show("login")};
+$("#logout").onclick=async()=>{if(CH){sb.removeChannel(CH);CH=null}KNOWN=null;ROWS=[];await sb.auth.signOut();show("login")};
 $("#refresh").onclick=()=>load();
 async function fetchAll(){
   const out=[],step=1000;
@@ -123,13 +141,15 @@ async function fetchAll(){
   return out}
 async function load(){
   try{ROWS=await fetchAll()}catch(error){$("#sum").textContent="Error: "+error.message;return}
+  detectNew(); /* FIX 1: แจ้งเตือนจากการเทียบข้อมูลหลังโหลด ไม่พึ่ง event realtime อย่างเดียว */
   const cur=$("#fc").value;const cats=[...new Set(ROWS.map(r=>r.catalog_key))].sort();
   $("#fc").innerHTML="";const o=document.createElement("option");o.value="";o.textContent="All links";$("#fc").appendChild(o);
   cats.forEach(c=>{const x=document.createElement("option");x.value=c;x.textContent=c;$("#fc").appendChild(x)});
-  $("#fc").value=cats.includes(cur)?cur:"";render()}
+  $("#fc").value=cats.includes(cur)?cur:"";render();initSeen();updateBadge();if($("#nt").open)drawNotif(SEEN)}
 function subscribe(){
   if(CH)return;
-  CH=sb.channel("admin_res").on("postgres_changes",{event:"*",schema:"public",table:"fish_reservations"},()=>load()).subscribe()}
+  /* FIX 1: event ใดๆ ก็แค่สั่งโหลดใหม่ ให้ detectNew เป็นตัวตัดสินว่ามีออเดอร์ใหม่หรือไม่ */
+  CH=sb.channel("admin_res").on("postgres_changes",{event:"*",schema:"public",table:"fish_reservations"},()=>scheduleLoad()).subscribe()}
 function thumb(r){
   if(!r.base_url||!r.folder||!r.file)return null;
   const u=r.base_url+encodeURI(r.folder+"/"+r.file);
@@ -176,7 +196,8 @@ let CODEMAP=new Map();
 async function fetchCodes(){
   const m=new Map();
   for(let from=0;;from+=1000){
-    const {data,error}=await sb.from("folder_codes").select("folder_key,org_code").range(from,from+999);
+    /* FIX 4: เพิ่ม order("id") กันแถวซ้ำ/ตกหล่นตอนแบ่งหน้า */
+    const {data,error}=await sb.from("folder_codes").select("folder_key,org_code").order("id").range(from,from+999);
     if(error)throw error;
     (data||[]).forEach(r=>m.set(r.folder_key,r.org_code));
     if(!data||data.length<1000)break}
@@ -245,7 +266,7 @@ function updateMissing(){
 async function fetchCodeRows(){
   const out=[];
   for(let from=0;;from+=1000){
-    const {data,error}=await sb.from("folder_codes").select("id,folder_name,org_code").order("folder_name").range(from,from+999);
+    const {data,error}=await sb.from("folder_codes").select("id,folder_name,org_code").order("folder_name").order("id").range(from,from+999);
     if(error)throw error;
     out.push(...(data||[]));if(!data||data.length<1000)break}
   return out}
@@ -301,7 +322,92 @@ $("#oc").onclick=openCodes;$("#cclose").onclick=()=>$("#cd").close();
 $("#xfill").onclick=()=>{$("#xd").close();openCodes()};
 $("#xlink").addEventListener("change",updateMissing);
 $("#cq").addEventListener("input",drawCodes);$("#cmiss").addEventListener("change",drawCodes);
+
+/* ===== Notifications (แจ้งเตือนออเดอร์ใหม่ + ดูย้อนหลัง) ===== */
+let SEEN=null;try{SEEN=localStorage.getItem("adm_seen")}catch(e){}
+let SOUND=true;try{SOUND=localStorage.getItem("adm_sound")!=="0"}catch(e){}
+const saveSeen=()=>{try{localStorage.setItem("adm_seen",SEEN)}catch(e){}};
+/* 1 ออเดอร์ = รายการที่ลูกค้าคนเดียวกดจองพร้อมกัน (ลิงก์+ชื่อ+เวลาเดียวกัน) */
+function orders(){
+  const m=new Map();
+  ROWS.forEach(r=>{const k=r.catalog_key+"\u0000"+r.reserved_by+"\u0000"+r.created_at;let o=m.get(k);
+    if(!o){o={catalog:r.catalog_key,name:r.reserved_by,at:r.created_at,items:[]};m.set(k,o)}o.items.push(r)});
+  return [...m.values()].sort((a,b)=>new Date(b.at)-new Date(a.at))}
+function initSeen(){if(SEEN)return;const o=orders();SEEN=o.length?o[0].at:new Date().toISOString();saveSeen()}
+function unreadCount(){return SEEN?orders().filter(o=>new Date(o.at)>new Date(SEEN)).length:0}
+function updateBadge(){const n=unreadCount(),b=$("#bn");b.hidden=!n;b.textContent=n>99?"99+":String(n);document.title=(n?`(${n}) `:"")+"Qian Hu · Reservations (Admin)"}
+
+/* FIX 2: ใช้ AudioContext ตัวเดียว และปลดล็อกตอนคลิกครั้งแรก (เบราว์เซอร์บล็อกเสียงก่อนมีการคลิก) */
+let AC=null;
+function audio(){const C=window.AudioContext||window.webkitAudioContext;if(!AC)AC=new C();if(AC.state==="suspended")AC.resume();return AC}
+document.addEventListener("click",()=>{try{audio()}catch(e){}},{once:true});
+function beep(){
+  if(!SOUND)return;
+  try{const c=audio(),o=c.createOscillator(),g=c.createGain();
+    o.type="sine";o.frequency.value=880;g.gain.setValueAtTime(.15,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.5);
+    o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.5)}catch(e){}}
+
+/* FIX 1: ตรวจหาแถวใหม่โดยเทียบ id กับรอบก่อน (โหลดครั้งแรกไม่แจ้งเตือน) */
+let LT=null,KNOWN=null;
+function scheduleLoad(){clearTimeout(LT);LT=setTimeout(load,700)}
+function announce(rows){
+  const m=new Map();
+  rows.forEach(r=>{const k=r.catalog_key+"\u0000"+r.reserved_by+"\u0000"+r.created_at;
+    if(!m.has(k))m.set(k,{catalog:r.catalog_key,name:r.reserved_by,at:r.created_at,items:[]});m.get(k).items.push(r)});
+  m.forEach(o=>toast(o));if(m.size)beep()}
+function detectNew(){
+  if(KNOWN){const fresh=ROWS.filter(r=>!KNOWN.has(r.id));if(fresh.length)announce(fresh)}
+  KNOWN=new Set(ROWS.map(r=>r.id))}
+function toast(o){
+  const codes=o.items.map(r=>r.fish_code||r.code_key).join(", ");
+  const t=document.createElement("div");t.className="toast";
+  const h=document.createElement("b");h.textContent="New reservation · "+o.name;
+  const d=document.createElement("div");d.textContent=`${o.catalog} · ${o.items.length} fish: ${codes}`;
+  const a=document.createElement("div");a.className="ta";
+  a.append(btn("View","",()=>{showOrder(o);t.remove()}),btn("✕","",()=>t.remove()));
+  t.append(h,d,a);$("#toasts").prepend(t);setTimeout(()=>t.remove(),30000);
+  if("Notification" in window&&Notification.permission==="granted"&&document.hidden){
+    try{new Notification("New reservation · "+o.name,{body:`${o.catalog} · ${o.items.length} fish: ${codes}`})}catch(e){}}}
+function showOrder(o){
+  $("#fc").value=[...$("#fc").options].some(x=>x.value===o.catalog)?o.catalog:"";
+  $("#q").value=o.name;$("#fs").value="all";render();window.scrollTo(0,0)}
+function drawNotif(prev){
+  const list=$("#nlist");list.innerHTML="";const os=orders().slice(0,100);
+  if(!os.length){list.innerHTML='<div class="empty">No reservations yet</div>';return}
+  os.forEach(o=>{
+    const unread=prev&&new Date(o.at)>new Date(prev);
+    const d=document.createElement("div");d.className="ni"+(unread?" new":"");
+    const h=document.createElement("div"),b=document.createElement("b");b.textContent=o.name;h.appendChild(b);
+    if(unread){const n=document.createElement("span");n.className="nb";n.textContent="NEW";h.appendChild(n)}
+    const m=document.createElement("small");m.textContent=`${o.catalog} · ${new Date(o.at).toLocaleString()}`;
+    const c=document.createElement("div");c.className="nc";
+    const canc=o.items.filter(r=>r.status==="cancelled").length;
+    c.textContent=`${o.items.length} fish: `+o.items.map(r=>r.fish_code||r.code_key).join(", ")+(canc?` (${canc} cancelled)`:"");
+    d.append(h,m,c,btn("Show in list","",()=>{$("#nt").close();showOrder(o)}));list.appendChild(d)})}
+function syncNotifUI(){
+  $("#nsound").checked=SOUND;const b=$("#ndesk");
+  if(!("Notification" in window)){b.textContent="Desktop alerts: not supported";b.disabled=true;return}
+  const p=Notification.permission;b.disabled=p!=="default";
+  b.textContent=p==="granted"?"Desktop alerts: on":p==="denied"?"Desktop alerts: blocked in browser":"Enable desktop alerts"}
+function openNotif(){
+  const prev=SEEN;drawNotif(prev);syncNotifUI();$("#nt").showModal();
+  const os=orders();if(os.length){SEEN=os[0].at;saveSeen()}updateBadge()}
+$("#bell").onclick=openNotif;$("#nclose").onclick=()=>$("#nt").close();
+/* FIX 3: ตอนปิดหน้าต่าง Noti ให้ทำเครื่องหมายอ่านแล้วอีกครั้ง (กันออเดอร์ที่เข้าระหว่างเปิดค้างเป็น unread) */
+$("#nt").addEventListener("close",()=>{const os=orders();if(os.length){SEEN=os[0].at;saveSeen()}updateBadge()});
+$("#nsound").onchange=e=>{SOUND=e.target.checked;try{localStorage.setItem("adm_sound",SOUND?"1":"0")}catch(_){}if(SOUND)beep()};
+$("#ndesk").onclick=async()=>{try{await Notification.requestPermission()}catch(e){}syncNotifUI()};
 ["q","fc","fs"].forEach(id=>$("#"+id).addEventListener(id==="q"?"input":"change",render));
+
+/* FIX 1: ตัวสำรอง ถ้า realtime หลุด — เช็คทุก 30 วินาที และเช็คทันทีเมื่อกลับมาที่แท็บ */
+async function ping(){
+  if($("#appView").hidden)return;
+  try{
+    const {data}=await sb.from("fish_reservations").select("created_at").order("created_at",{ascending:false}).limit(1);
+    if(data&&data[0]&&(!ROWS.length||new Date(data[0].created_at)>new Date(ROWS[0].created_at)))load()
+  }catch(e){}}
+setInterval(ping,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("#appView").hidden)load()});
 enter();
 </script>
 </body>
